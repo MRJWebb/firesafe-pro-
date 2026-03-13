@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FireSafe Pro - Extinguisher Management</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            padding: 30px 0;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: slideUp 0.5s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .nav-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 10px;
+        }
+
+        .nav-tab {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            background: #f5f5f5;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            font-size: 1em;
+        }
+
+        .nav-tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .section {
+            display: none;
+        }
+
+        .section.active {
+            display: block;
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 12px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 15px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background: #f5f5f5;
+            color: #333;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a5a 100%);
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+            font-family: inherit;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .qr-display {
+            text-align: center;
+            padding: 30px;
+            background: #f8f9fa;
+            border-radius: 15px;
+            margin: 20px 0;
+        }
+
+        #qrcode {
+            display: inline-block;
+            padding: 20px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .scanner-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin: 0 auto;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+
+        #reader {
+            width: 100%;
+        }
+
+        .scan-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 250px;
+            height: 250px;
+            border: 3px solid #667eea;
+            border-radius: 20px;
+            pointer-events: none;
+        }
+
+        .scan-line {
+            position: absolute;
+            width: 100%;
+            height: 2px;
+            background: #667eea;
+            animation: scan 2s linear infinite;
+        }
+
+        @keyframes scan {
+            0% { top: 0; }
+            50% { top: 100%; }
+            100% { top: 0; }
+        }
+
+        .form-grid {
+            display: grid;
+            gap: 15px;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+        .status-active {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-inactive {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .extinguisher-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .extinguisher-item {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+            transition: transform 0.2s;
+        }
+
+        .extinguisher-item:hover {
+            transform: translateX(5px);
+        }
+
+        .extinguisher-id {
+            font-weight: 700;
+            color: #667eea;
+            font-size: 1.1em;
+        }
+
+        .extinguisher-meta {
+            color: #666;
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: #333;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 50px;
+            font-weight: 600;
+            opacity: 0;
+            transition: all 0.3s;
+            z-index: 1000;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        .security-notice {
+            background: linear-gradient(135deg, #ffeaa7 0%, #fdcb6e 100%);
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            border-left: 4px solid #e17055;
+        }
+
+        .security-notice h3 {
+            color: #d63031;
+            margin-bottom: 10px;
+        }
+
+        .setup-wizard {
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        .setup-wizard h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .key-display {
+            background: #2d3436;
+            color: #00b894;
+            padding: 20px;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 1.2em;
+            word-break: break-all;
+            margin: 20px 0;
+            user-select: all;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .sync-status {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 10px 20px;
+            border-radius: 50px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.9em;
+            font-weight: 600;
+        }
+
+        .sync-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #00b894;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        @media (max-width: 600px) {
+            .header h1 {
+                font-size: 1.8em;
+            }
+            .card {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="sync-status" id="syncStatus" style="display: none;">
+        <div class="sync-dot"></div>
+        <span>Synced</span>
+    </div>
+
+    <div class="container">
+        <!-- Setup Wizard (First Time) -->
+        <div id="setupWizard" class="card setup-wizard">
+            <h2>🔥 Welcome to FireSafe Pro</h2>
+            <p style="margin-bottom: 30px; color: #666;">Secure Fire Extinguisher Management System</p>
+            
+            <div class="security-notice">
+                <h3>🔒 Security Setup Required</h3>
+                <p>This app uses military-grade encryption to ensure only authorized users can scan your QR codes. Other QR scanners will see only encrypted gibberish.</p>
+            </div>
+
+            <div id="step1">
+                <h3>Step 1: Choose Your Role</h3>
+                <button class="btn" onclick="setupAdmin()">I'm the Admin (Generate QR Codes)</button>
+                <button class="btn btn-secondary" onclick="setupWorker()">I'm a Worker (Scan QR Codes)</button>
+            </div>
+
+            <div id="step2Admin" class="hidden">
+                <h3>Step 2: Save This Security Key</h3>
+                <p style="color: #d63031; font-weight: 600;">⚠️ Write this down! You'll need it to authorize worker devices.</p>
+                <div class="key-display" id="adminKey"></div>
+                <button class="btn" onclick="completeSetup()">I've Saved the Key - Continue</button>
+            </div>
+
+            <div id="step2Worker" class="hidden">
+                <h3>Step 2: Enter Admin Key</h3>
+                <p>Ask your admin for the security key to authorize this device.</p>
+                <input type="text" id="workerKeyInput" placeholder="Paste security key here..." style="margin: 20px 0; font-family: monospace;">
+                <button class="btn" onclick="verifyWorkerKey()">Verify & Continue</button>
+            </div>
+        </div>
+
+        <!-- Main App -->
+        <div id="mainApp" class="hidden">
+            <div class="header">
+                <h1>🔥 FireSafe Pro</h1>
+                <p id="userRoleDisplay">Admin Mode</p>
+            </div>
+
+            <div class="card">
+                <div class="nav-tabs">
+                    <button class="nav-tab active" onclick="switchTab('generate')" id="tab-generate">Generate QR</button>
+                    <button class="nav-tab" onclick="switchTab('scan')" id="tab-scan">Scan QR</button>
+                    <button class="nav-tab" onclick="switchTab('list')" id="tab-list">Equipment</button>
+                </div>
+
+                <!-- Generate QR Section -->
+                <div id="section-generate" class="section active">
+                    <h2 style="margin-bottom: 20px;">Generate New Extinguisher QR</h2>
+                    
+                    <div class="input-group">
+                        <label>Extinguisher ID (Auto-generated)</label>
+                        <input type="text" id="extId" readonly>
+                    </div>
+
+                    <div class="input-group">
+                        <label>Type</label>
+                        <select id="extType">
+                            <option value="CO2">CO2</option>
+                            <option value="Foam">Foam</option>
+                            <option value="Powder">Dry Powder</option>
+                            <option value="Water">Water</option>
+                            <option value="Wet Chemical">Wet Chemical</option>
+                        </select>
+                    </div>
+
+                    <div class="input-group">
+                        <label>Capacity (kg/L)</label>
+                        <input type="text" id="extCapacity" placeholder="e.g., 5kg">
+                    </div>
+
+                    <div class="input-group">
+                        <label>Manufacturing Date</label>
+                        <input type="date" id="extMfgDate">
+                    </div>
+
+                    <button class="btn" onclick="generateQR()">Generate Secure QR Code</button>
+
+                    <div id="qrResult" class="hidden" style="margin-top: 30px;">
+                        <div class="qr-display">
+                            <div id="qrcode"></div>
+                            <p style="margin-top: 15px; color: #666; font-size: 0.9em;">
+                                <strong>Encrypted Code Preview:</strong> <span id="qrPreview"></span>
+                            </p>
+                        </div>
+                        <p style="text-align: center; color: #e17055; font-weight: 600; margin: 15px 0;">
+                            ⚠️ Print this QR code and attach to extinguisher
+                        </p>
+                        <button class="btn btn-secondary" onclick="downloadQR()">Download QR Code</button>
+                        <button class="btn" onclick="resetGenerate()">Generate Another</button>
+                    </div>
+                </div>
+
+                <!-- Scan QR Section -->
+                <div id="section-scan" class="section">
+                    <h2 style="margin-bottom: 20px;">Scan Extinguisher QR</h2>
+                    
+                    <div id="scannerView">
+                        <div class="scanner-container">
+                            <div id="reader"></div>
+                            <div class="scan-overlay">
+                                <div class="scan-line"></div>
+                            </div>
+                        </div>
+                        <p style="text-align: center; margin-top: 15px; color: #666;">
+                            Align QR code within the frame
+                        </p>
+                        <button class="btn btn-secondary" onclick="stopScanning()" style="margin-top: 15px;">Cancel</button>
+                    </div>
+
+                    <div id="scanForm" class="hidden">
+                        <div class="security-notice">
+                            <h3>✅ Valid FireSafe Code Detected</h3>
+                            <p id="scannedId">Extinguisher ID: </p>
+                        </div>
+
+                        <h3 style="margin-bottom: 20px;">Installation Details</h3>
+                        
+                        <div class="form-grid">
+                            <div class="input-group">
+                                <label>Location/Building *</label>
+                                <input type="text" id="installLocation" placeholder="e.g., Building A, Floor 2" required>
+                            </div>
+
+                            <div class="input-group">
+                                <label>Exact Position *</label>
+                                <input type="text" id="installPosition" placeholder="e.g., Near main entrance" required>
+                            </div>
+
+                            <div class="input-group">
+                                <label>Installation Date *</label>
+                                <input type="date" id="installDate" required>
+                            </div>
+
+                            <div class="input-group">
+                                <label>Inspector Name *</label>
+                                <input type="text" id="inspectorName" placeholder="Your name" required>
+                            </div>
+
+                            <div class="input-group">
+                                <label>Condition</label>
+                                <select id="condition">
+                                    <option value="New">New</option>
+                                    <option value="Good">Good</option>
+                                    <option value="Fair">Fair</option>
+                                    <option value="Poor">Poor</option>
+                                </select>
+                            </div>
+
+                            <div class="input-group">
+                                <label>Pressure Reading</label>
+                                <input type="text" id="pressure" placeholder="e.g., 150 PSI">
+                            </div>
+                        </div>
+
+                        <div class="input-group">
+                            <label>Additional Notes</label>
+                            <textarea id="notes" rows="3" placeholder="Any additional observations..."></textarea>
+                        </div>
+
+                        <button class="btn" onclick="submitInspection()">Save to Database</button>
+                        <button class="btn btn-secondary" onclick="cancelInspection()">Cancel</button>
+                    </div>
+                </div>
+
+                <!-- List Section -->
+                <div id="section-list" class="section">
+                    <h2 style="margin-bottom: 20px;">Equipment Database</h2>
+                    <div id="extinguisherList" class="extinguisher-list">
+                        <p style="text-align: center; color: #999; padding: 40px;">No equipment registered yet</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // ==========================================
+        // FIREBASE CONFIGURATION - YOUR PROJECT
+        // ==========================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyAyBWLktXArCeD9h_pWtxYQmnwqCBaw1mk",
+            authDomain: "fir-config-580ea.firebaseapp.com",
+            databaseURL: "https://fir-config-580ea-default-rtdb.firebaseio.com",
+            projectId: "fir-config-580ea",
+            storageBucket: "fir-config-580ea.firebasestorage.app",
+            messagingSenderId: "579800671727",
+            appId: "1:579800671727:web:eb121b8cf2817c8eba421a"
+        };
+
+        // Initialize Firebase
+        let db;
+        try {
+            firebase.initializeApp(firebaseConfig);
+            db = firebase.database();
+            console.log("Firebase connected successfully!");
+        } catch(e) {
+            console.log("Firebase connection failed:", e);
+        }
+
+        // ==========================================
+        // APP STATE
+        // ==========================================
+        let secretKey = '';
+        let userRole = '';
+        let html5QrCode;
+        let currentScanData = null;
+        let extinguishers = [];
+
+        // ==========================================
+        // INITIALIZATION
+        // ==========================================
+        window.onload = function() {
+            // Check if already set up
+            const savedKey = localStorage.getItem('firesafe_key');
+            const savedRole = localStorage.getItem('firesafe_role');
+            
+            if (savedKey && savedRole) {
+                secretKey = savedKey;
+                userRole = savedRole;
+                showMainApp();
+            } else {
+                generateAdminKey();
+            }
+
+            // Set today's date as default
+            document.getElementById('extMfgDate').valueAsDate = new Date();
+            document.getElementById('installDate').valueAsDate = new Date();
+            
+            // Generate initial ID
+            document.getElementById('extId').value = 'EXT-' + Date.now().toString().slice(-6);
+        };
+
+        function generateAdminKey() {
+            const array = new Uint8Array(8);
+            crypto.getRandomValues(array);
+            secretKey = Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
+            document.getElementById('adminKey').textContent = secretKey;
+        }
+
+        function setupAdmin() {
+            document.getElementById('step1').classList.add('hidden');
+            document.getElementById('step2Admin').classList.remove('hidden');
+            userRole = 'admin';
+        }
+
+        function setupWorker() {
+            document.getElementById('step1').classList.add('hidden');
+            document.getElementById('step2Worker').classList.remove('hidden');
+            userRole = 'worker';
+        }
+
+        function verifyWorkerKey() {
+            const input = document.getElementById('workerKeyInput').value.trim().toLowerCase();
+            if (input.length === 16) {
+                secretKey = input;
+                completeSetup();
+            } else {
+                showToast('Invalid security key! Must be 16 characters.', 'error');
+            }
+        }
+
+        function completeSetup() {
+            localStorage.setItem('firesafe_key', secretKey);
+            localStorage.setItem('firesafe_role', userRole);
+            showMainApp();
+        }
+
+        function showMainApp() {
+            document.getElementById('setupWizard').classList.add('hidden');
+            document.getElementById('mainApp').classList.remove('hidden');
+            document.getElementById('userRoleDisplay').textContent = 
+                userRole === 'admin' ? 'Administrator Mode' : 'Inspector Mode';
+            
+            if (userRole === 'worker') {
+                document.getElementById('tab-generate').style.display = 'none';
+                switchTab('scan');
+            }
+            
+            loadExtinguishers();
+            
+            if (db) {
+                document.getElementById('syncStatus').style.display = 'flex';
+            }
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+            document.getElementById('tab-' + tab).classList.add('active');
+            
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.getElementById('section-' + tab).classList.add('active');
+            
+            if (tab === 'scan') {
+                startScanning();
+            } else {
+                stopScanning();
+            }
+        }
+
+        // ==========================================
+        // ENCRYPTION (COMPACT FOR QR CODES)
+        // ==========================================
+        function encryptData(data) {
+            // Use shorter keys to reduce QR code size
+            const compact = {
+                i: data.id,      // id
+                t: data.type,    // type
+                c: data.capacity,// capacity
+                m: data.mfgDate, // mfg date
+                x: 'f'           // app marker (firesafe)
+            };
+            return CryptoJS.AES.encrypt(JSON.stringify(compact), secretKey).toString();
+        }
+
+        function decryptData(encrypted) {
+            try {
+                const decrypted = CryptoJS.AES.decrypt(encrypted, secretKey);
+                const text = decrypted.toString(CryptoJS.enc.Utf8);
+                if (!text) return null;
+                const data = JSON.parse(text);
+                // Convert compact format back to full
+                return {
+                    id: data.i,
+                    type: data.t,
+                    capacity: data.c,
+                    mfgDate: data.m,
+                    app: data.x === 'f' ? 'firesafe' : null
+                };
+            } catch(e) {
+                return null;
+            }
+        }
+
+        // ==========================================
+        // QR CODE GENERATION
+        // ==========================================
+        function generateQR() {
+            const id = document.getElementById('extId').value;
+            const type = document.getElementById('extType').value;
+            const capacity = document.getElementById('extCapacity').value;
+            const mfgDate = document.getElementById('extMfgDate').value;
+            
+            if (!capacity || !mfgDate) {
+                showToast('Please fill capacity and date', 'error');
+                return;
+            }
+
+            // Clear previous QR
+            document.getElementById('qrcode').innerHTML = '';
+            
+            // Prepare data
+            const data = {
+                id: id,
+                type: type,
+                capacity: capacity,
+                mfgDate: mfgDate
+            };
+
+            // Encrypt
+            const encrypted = encryptData(data);
+            console.log('Encrypted length:', encrypted.length);
+            
+            // Check size
+            if (encrypted.length > 400) {
+                showToast('Data too large. Use shorter capacity text.', 'error');
+                return;
+            }
+
+            // Generate QR with LOW error correction (more space for data)
+            try {
+                new QRCode(document.getElementById('qrcode'), {
+                    text: encrypted,
+                    width: 256,
+                    height: 256,
+                    colorDark: '#2d3436',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.L  // Low = more capacity
+                });
+
+                document.getElementById('qrPreview').textContent = encrypted.substring(0, 30) + '...';
+                document.getElementById('qrResult').classList.remove('hidden');
+                
+                // Save data
+                const extData = {...data, status: 'active', inspections: []};
+                extinguishers.push(extData);
+                saveExtinguishers();
+                
+                if (db) {
+                    db.ref('extinguishers/' + id).set(extData);
+                }
+                
+                showToast('QR Code generated successfully!');
+            } catch(e) {
+                console.error(e);
+                showToast('Error generating QR: ' + e.message, 'error');
+            }
+        }
+
+        function downloadQR() {
+            const canvas = document.querySelector('#qrcode canvas');
+            if (!canvas) {
+                showToast('No QR code to download', 'error');
+                return;
+            }
+            const link = document.createElement('a');
+            link.download = document.getElementById('extId').value + '-qr.png';
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+
+        function resetGenerate() {
+            document.getElementById('extId').value = 'EXT-' + Date.now().toString().slice(-6);
+            document.getElementById('extCapacity').value = '';
+            document.getElementById('qrResult').classList.add('hidden');
+            document.getElementById('qrcode').innerHTML = '';
+        }
+
+        // ==========================================
+        // QR SCANNING
+        // ==========================================
+        function startScanning() {
+            if (html5QrCode && html5QrCode.isScanning) return;
+            
+            html5QrCode = new Html5Qrcode("reader");
+            
+            html5QrCode.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 250, height: 250 } },
+                onScanSuccess,
+                onScanFailure
+            ).catch(err => {
+                console.error("Camera error:", err);
+                showToast('Camera access denied or not available', 'error');
+            });
+        }
+
+        function stopScanning() {
+            if (html5QrCode && html5QrCode.isScanning) {
+                html5QrCode.stop();
+            }
+        }
+
+        function onScanSuccess(decodedText) {
+            console.log('Scanned:', decodedText.substring(0, 50));
+            const data = decryptData(decodedText);
+            
+            if (data && data.app === 'firesafe') {
+                stopScanning();
+                currentScanData = data;
+                showScanForm(data);
+            } else {
+                showToast('Invalid QR code - Not a FireSafe code!', 'error');
+            }
+        }
+
+        function onScanFailure(error) {
+            // Normal scanning failures, ignore
+        }
+
+        function showScanForm(data) {
+            document.getElementById('scannerView').classList.add('hidden');
+            document.getElementById('scanForm').classList.remove('hidden');
+            document.getElementById('scannedId').textContent = 
+                `ID: ${data.id} | Type: ${data.type} | Capacity: ${data.capacity}`;
+        }
+
+        function cancelInspection() {
+            document.getElementById('scanForm').classList.add('hidden');
+            document.getElementById('scannerView').classList.remove('hidden');
+            startScanning();
+        }
+
+        function submitInspection() {
+            const location = document.getElementById('installLocation').value;
+            const position = document.getElementById('installPosition').value;
+            const date = document.getElementById('installDate').value;
+            const inspector = document.getElementById('inspectorName').value;
+            
+            if (!location || !position || !date || !inspector) {
+                showToast('Please fill all required fields (*)', 'error');
+                return;
+            }
+
+            const inspection = {
+                extinguisherId: currentScanData.id,
+                location: location,
+                position: position,
+                installDate: date,
+                inspector: inspector,
+                condition: document.getElementById('condition').value,
+                pressure: document.getElementById('pressure').value,
+                notes: document.getElementById('notes').value,
+                timestamp: new Date().toISOString()
+            };
+
+            // Save to Firebase
+            if (db) {
+                db.ref('inspections').push().set(inspection);
+            }
+
+            // Update local record
+            const ext = extinguishers.find(e => e.id === currentScanData.id);
+            if (ext) {
+                if (!ext.inspections) ext.inspections = [];
+                ext.inspections.push(inspection);
+                saveExtinguishers();
+            }
+
+            showToast('Inspection saved!');
+            
+            // Reset form
+            document.getElementById('installLocation').value = '';
+            document.getElementById('installPosition').value = '';
+            document.getElementById('pressure').value = '';
+            document.getElementById('notes').value = '';
+            
+            cancelInspection();
+        }
+
+        // ==========================================
+        // DATA MANAGEMENT
+        // ==========================================
+        function saveExtinguishers() {
+            localStorage.setItem('firesafe_extinguishers', JSON.stringify(extinguishers));
+            updateExtinguisherList();
+        }
+
+        function loadExtinguishers() {
+            const saved = localStorage.getItem('firesafe_extinguishers');
+            if (saved) {
+                extinguishers = JSON.parse(saved);
+                updateExtinguisherList();
+            }
+            
+            // Also load from Firebase
+            if (db) {
+                db.ref('extinguishers').on('value', (snapshot) => {
+                    const data = snapshot.val();
+                    if (data) {
+                        extinguishers = Object.values(data);
+                        updateExtinguisherList();
+                    }
+                });
+            }
+        }
+
+        function updateExtinguisherList() {
+            const list = document.getElementById('extinguisherList');
+            
+            if (extinguishers.length === 0) {
+                list.innerHTML = '<p style="text-align: center; color: #999; padding: 40px;">No equipment registered yet</p>';
+                return;
+            }
+
+            list.innerHTML = extinguishers.map(ext => `
+                <div class="extinguisher-item">
+                    <div class="extinguisher-id">
+                        ${ext.id}
+                        <span class="status-badge status-${ext.status === 'active' ? 'active' : 'inactive'}">
+                            ${ext.status || 'active'}
+                        </span>
+                    </div>
+                    <div class="extinguisher-meta">
+                        ${ext.type} | ${ext.capacity} | Inspections: ${ext.inspections ? ext.inspections.length : 0}
+                    </div>
+                    <div class="extinguisher-meta" style="margin-top: 8px;">
+                        Last: ${ext.inspections && ext.inspections.length > 0 ? 
+                            new Date(ext.inspections[ext.inspections.length-1].timestamp).toLocaleDateString() : 
+                            'Never'}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.style.background = type === 'error' ? '#e17055' : '#00b894';
+            toast.classList.add('show');
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
